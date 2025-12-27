@@ -1,0 +1,926 @@
+openapi: 3.0.0
+info:
+  title: Library Management System API
+  description: A RESTful API for managing library books, members, and borrowing transactions
+  version: 1.0.0
+servers:
+  - url: http://localhost:8000
+    description: Development server
+
+tags:
+  - name: Books
+    description: Book management endpoints
+  - name: Members
+    description: Member management endpoints
+  - name: Transactions
+    description: Transaction management endpoints
+
+paths:
+  /api/v1/books:
+    get:
+      tags:
+        - Books
+      summary: Retrieve all books with optional filtering
+      parameters:
+        - name: genre
+          in: query
+          schema:
+            type: string
+            enum: [fiction, non-fiction, science, history, biography, technology]
+        - name: available_only
+          in: query
+          schema:
+            type: boolean
+            default: false
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 50
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BooksListResponse'
+        '400':
+          description: Invalid query parameters
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    post:
+      tags:
+        - Books
+      summary: Create a new book
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BookCreate'
+      responses:
+        '201':
+          description: Book created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Book'
+        '400':
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Book with ISBN already exists
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v1/books/{book_id}:
+    get:
+      tags:
+        - Books
+      summary: Retrieve a specific book by ID
+      parameters:
+        - name: book_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Book'
+        '404':
+          description: Book not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v1/books/{book_id}/update:
+    post:
+      tags:
+        - Books
+      summary: Update book details
+      parameters:
+        - name: book_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BookUpdate'
+      responses:
+        '200':
+          description: Book updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Book'
+        '404':
+          description: Book not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v1/books/search:
+    get:
+      tags:
+        - Books
+      summary: Search books by title or author
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 2
+        - name: search_type
+          in: query
+          schema:
+            type: string
+            enum: [title, author, both]
+            default: both
+      responses:
+        '200':
+          description: Search results
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SearchResponse'
+        '400':
+          description: Missing or invalid search query
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v1/books/genres/stats:
+    get:
+      tags:
+        - Books
+      summary: Get statistics of books by genre
+      responses:
+        '200':
+          description: Genre statistics
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GenreStatsResponse'
+
+  /api/v1/books/{book_id}/adjust-copies:
+    post:
+      tags:
+        - Books
+      summary: Adjust the total number of copies for a book
+      parameters:
+        - name: book_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CopiesAdjustment'
+      responses:
+        '200':
+          description: Copies adjusted successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Book'
+        '404':
+          description: Book not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v1/members:
+    get:
+      tags:
+        - Members
+      summary: Retrieve all members
+      parameters:
+        - name: membership_type
+          in: query
+          schema:
+            type: string
+            enum: [basic, premium, student]
+        - name: active_only
+          in: query
+          schema:
+            type: boolean
+            default: true
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 50
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MembersListResponse'
+    post:
+      tags:
+        - Members
+      summary: Register a new member
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MemberCreate'
+      responses:
+        '201':
+          description: Member created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Member'
+        '400':
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Email already registered
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v1/members/{member_id}:
+    get:
+      tags:
+        - Members
+      summary: Retrieve a specific member by ID
+      parameters:
+        - name: member_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Member'
+        '404':
+          description: Member not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v1/members/{member_id}/deactivate:
+    post:
+      tags:
+        - Members
+      summary: Deactivate a member account
+      parameters:
+        - name: member_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Member deactivated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+        '404':
+          description: Member not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '400':
+          description: Member has active borrows
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v1/members/{member_id}/activate:
+    post:
+      tags:
+        - Members
+      summary: Reactivate a member account
+      parameters:
+        - name: member_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Member activated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+        '404':
+          description: Member not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v1/members/{member_id}/borrowed-books:
+    get:
+      tags:
+        - Members
+      summary: Get all books currently borrowed by a member
+      parameters:
+        - name: member_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Active borrows
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MemberBorrowedBooksResponse'
+        '404':
+          description: Member not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v1/transactions:
+    get:
+      tags:
+        - Transactions
+      summary: Retrieve all transactions
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [active, returned, overdue]
+        - name: member_id
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: book_id
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 50
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransactionsListResponse'
+
+  /api/v1/transactions/{transaction_id}:
+    get:
+      tags:
+        - Transactions
+      summary: Retrieve a specific transaction
+      parameters:
+        - name: transaction_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Transaction'
+        '404':
+          description: Transaction not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v1/transactions/borrow:
+    post:
+      tags:
+        - Transactions
+      summary: Create a new borrow transaction
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BorrowRequest'
+      responses:
+        '201':
+          description: Transaction created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Transaction'
+        '404':
+          description: Book or member not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '400':
+          description: Book not available, member not active, or validation error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v1/transactions/{transaction_id}/return:
+    post:
+      tags:
+        - Transactions
+      summary: Mark a book as returned
+      parameters:
+        - name: transaction_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Book returned successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+        '404':
+          description: Transaction not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '400':
+          description: Book already returned
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v1/transactions/overdue:
+    get:
+      tags:
+        - Transactions
+      summary: Get all overdue transactions
+      responses:
+        '200':
+          description: Overdue transactions
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OverdueTransactionsResponse'
+
+  /api/v1/transactions/{transaction_id}/extend:
+    post:
+      tags:
+        - Transactions
+      summary: Extend the due date of a borrow
+      parameters:
+        - name: transaction_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExtensionRequest'
+      responses:
+        '200':
+          description: Due date extended successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+        '404':
+          description: Transaction not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '400':
+          description: Book already returned, max extensions reached, or validation error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v1/transactions/stats:
+    get:
+      tags:
+        - Transactions
+      summary: Get transaction statistics
+      responses:
+        '200':
+          description: Transaction statistics
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransactionStatsResponse'
+
+components:
+  schemas:
+    Book:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        author:
+          type: string
+          minLength: 1
+          maxLength: 100
+        isbn:
+          type: string
+        published_year:
+          type: integer
+          minimum: 1000
+          maximum: 2024
+        genre:
+          type: string
+          enum: [fiction, non-fiction, science, history, biography, technology]
+        available_copies:
+          type: integer
+          minimum: 0
+          maximum: 1000
+        total_copies:
+          type: integer
+          minimum: 1
+          maximum: 1000
+
+    BookCreate:
+      type: object
+      required:
+        - title
+        - author
+        - isbn
+        - published_year
+        - genre
+        - total_copies
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        author:
+          type: string
+          minLength: 1
+          maxLength: 100
+        isbn:
+          type: string
+        published_year:
+          type: integer
+          minimum: 1000
+          maximum: 2024
+        genre:
+          type: string
+          enum: [fiction, non-fiction, science, history, biography, technology]
+        total_copies:
+          type: integer
+          minimum: 1
+          maximum: 1000
+
+    BookUpdate:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        author:
+          type: string
+          minLength: 1
+          maxLength: 100
+        published_year:
+          type: integer
+          minimum: 1000
+          maximum: 2024
+        genre:
+          type: string
+          enum: [fiction, non-fiction, science, history, biography, technology]
+        total_copies:
+          type: integer
+          minimum: 1
+          maximum: 1000
+
+    CopiesAdjustment:
+      type: object
+      required:
+        - adjustment
+      properties:
+        adjustment:
+          type: integer
+
+    Member:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        email:
+          type: string
+          format: email
+        phone:
+          type: string
+          nullable: true
+        membership_date:
+          type: string
+          format: date
+        membership_type:
+          type: string
+          enum: [basic, premium, student]
+        active:
+          type: boolean
+
+    MemberCreate:
+      type: object
+      required:
+        - name
+        - email
+        - membership_type
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        email:
+          type: string
+          format: email
+        phone:
+          type: string
+          nullable: true
+        membership_type:
+          type: string
+          enum: [basic, premium, student]
+
+    Transaction:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        book_id:
+          type: string
+          format: uuid
+        member_id:
+          type: string
+          format: uuid
+        borrow_date:
+          type: string
+          format: date
+        due_date:
+          type: string
+          format: date
+        return_date:
+          type: string
+          format: date
+          nullable: true
+        status:
+          type: string
+          enum: [active, returned, overdue]
+
+    BorrowRequest:
+      type: object
+      required:
+        - book_id
+        - member_id
+        - borrow_days
+      properties:
+        book_id:
+          type: string
+          format: uuid
+        member_id:
+          type: string
+          format: uuid
+        borrow_days:
+          type: integer
+          minimum: 1
+          maximum: 90
+
+    ExtensionRequest:
+      type: object
+      required:
+        - extension_days
+      properties:
+        extension_days:
+          type: integer
+          minimum: 1
+          maximum: 30
+
+    BooksListResponse:
+      type: object
+      properties:
+        total:
+          type: integer
+        limit:
+          type: integer
+        offset:
+          type: integer
+        books:
+          type: array
+          items:
+            $ref: '#/components/schemas/Book'
+
+    MembersListResponse:
+      type: object
+      properties:
+        total:
+          type: integer
+        limit:
+          type: integer
+        offset:
+          type: integer
+        members:
+          type: array
+          items:
+            $ref: '#/components/schemas/Member'
+
+    TransactionsListResponse:
+      type: object
+      properties:
+        total:
+          type: integer
+        limit:
+          type: integer
+        offset:
+          type: integer
+        transactions:
+          type: array
+          items:
+            $ref: '#/components/schemas/Transaction'
+
+    SearchResponse:
+      type: object
+      properties:
+        query:
+          type: string
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Book'
+
+    GenreStatsResponse:
+      type: object
+      properties:
+        total_books:
+          type: integer
+        by_genre:
+          type: object
+          additionalProperties:
+            type: integer
+
+    MemberBorrowedBooksResponse:
+      type: object
+      properties:
+        member_id:
+          type: string
+          format: uuid
+        active_borrows:
+          type: array
+          items:
+            $ref: '#/components/schemas/Transaction'
+
+    OverdueTransactionsResponse:
+      type: object
+      properties:
+        total_overdue:
+          type: integer
+        transactions:
+          type: array
+          items:
+            $ref: '#/components/schemas/Transaction'
+
+    TransactionStatsResponse:
+      type: object
+      properties:
+        total_transactions:
+          type: integer
+        active_borrows:
+          type: integer
+        returned_books:
+          type: integer
+        overdue_books:
+          type: integer
+        most_borrowed_books:
+          type: array
+          items:
+            type: object
+
+    MessageResponse:
+      type: object
+      properties:
+        message:
+          type: string
+        member_id:
+          type: string
+          format: uuid
+          nullable: true
+        transaction_id:
+          type: string
+          format: uuid
+          nullable: true
+        return_date:
+          type: string
+          format: date
+          nullable: true
+        new_due_date:
+          type: string
+          format: date
+          nullable: true
+
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: object
+          properties:
+            code:
+              type: string
+            message:
+              type: string
+            details:
+              type: object
